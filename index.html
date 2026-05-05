@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>භූගෝල විද්‍යාව - කෘෂිකාර්මික භූමි පරිභෝගය - ප්‍රශ්න පත්‍රය</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --danger: #c0392b;
+            --bg: #ecf0f1;
+        }
+        body { font-family: 'Iskoola Pota', sans-serif; background: var(--bg); padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+        .header { text-align: center; border-bottom: 4px solid var(--primary); margin-bottom: 30px; padding-bottom: 10px; }
+        .question-block { margin-bottom: 25px; padding: 20px; border: 1px solid #eee; border-radius: 8px; position: relative; }
+        .q-text { font-weight: bold; font-size: 1.1em; color: var(--primary); margin-bottom: 15px; display: block; }
+        .option { display: block; margin: 10px 0; padding: 12px; background: #f9f9f9; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .option:hover { background: #f0f0f0; }
+        .correct { background-color: #d4edda !important; border-color: #c3e6cb; font-weight: bold; }
+        .wrong { background-color: #f8d7da !important; border-color: #f5c6cb; }
+        
+        .edit-input { width: 100%; padding: 10px; margin: 5px 0; border: 2px solid var(--accent); border-radius: 5px; display: none; box-sizing: border-box; }
+        .is-editing .edit-input { display: block; }
+        .is-editing .q-text, .is-editing .option-label { display: none; }
+
+        .control-panel { position: sticky; bottom: 20px; background: rgba(44, 62, 80, 0.95); padding: 15px; border-radius: 15px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; z-index: 1000; box-shadow: 0 -5px 15px rgba(0,0,0,0.2); }
+        button { padding: 12px 20px; border: none; border-radius: 8px; color: white; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-check { background: var(--success); }
+        .btn-edit { background: var(--accent); }
+        .btn-pdf { background: var(--danger); }
+        .btn-word { background: #2b579a; }
+        .btn-save { background: #000; display: none; }
+        #score-display { color: #fff; font-size: 1.2em; display: flex; align-items: center; margin-right: 20px; }
+
+        @media print { .control-panel { display: none; } }
+    </style>
+</head>
+<body>
+
+<div class="container" id="quiz-area">
+    <div class="header">
+        <h1>භූගෝල විද්‍යාව - 10 ශ්‍රේණිය</h1>
+        <h2>ලෝකයේ කෘෂිකාර්මික භූමි පරිභෝගය</h2>
+    </div>
+    <form id="quizForm">
+        <div id="questions-container"></div>
+    </form>
+</div>
+
+<div class="control-panel">
+    <div id="score-display">ලකුණු: -- / 40</div>
+    <button type="button" class="btn-check" onclick="checkAnswers()">පිළිතුරු පරීක්ෂා කරන්න</button>
+    <button type="button" class="btn-edit" id="editBtn" onclick="verifyTeacher()">සංස්කරණය</button>
+    <button type="button" class="btn-save" id="saveBtn" onclick="saveEdits()">සියල්ල සුරකින්න</button>
+    <button type="button" class="btn-pdf" onclick="generatePDF()">PDF ලෙස ලබාගන්න</button>
+    <button type="button" class="btn-word" onclick="generateWord()">Word ලෙස ලබාගන්න</button>
+</div>
+
+<script>
+    let quizData = [
+        { q: "වී වගාව සඳහා අවශ්‍ය වන ප්‍රශස්ත වාර්ෂික උෂ්ණත්වය කොපමණද?", a: ["18°C", "27°C", "35°C", "10°C"], c: 1 },
+        { q: "ලෝකයේ වී නිෂ්පාදනයෙන් වැඩිම දායකත්වයක් ලබා දෙන්නේ කුමන මහාද්වීපයද?", a: ["අප්‍රිකාව", "යුරෝපය", "ආසියාව", "උතුරු ඇමරිකාව"], c: 2 },
+        { q: "වී වගාව සඳහා වඩාත්ම හිතකර වන පස වර්ගය කුමක්ද?", a: ["ලැටරයිට් පස", "චර්නොසම් පස", "දියළු පස", "වැලි පස"], c: 2 },
+        { q: "ආසියාවෙන් බැහැරව වී වගාව සිදුවන ඉතාලියේ ප්‍රධාන ගංගා නිම්නය කුමක්ද?", a: ["නයිල් නිම්නය", "පෝ නිම්නය", "මිසිසිපි නිම්නය", "ඩැනියුබ් නිම්නය"], c: 1 },
+        { q: "වී වගාව සඳහා අවශ්‍ය වන අවම වාර්ෂික වර්ෂාපතන ප්‍රමාණය කොපමණද?", a: ["500mm", "1000mm", "1500mm", "2000mm"], c: 3 },
+        { q: "නයිල් ඩෙල්ටාව ආශ්‍රිතව වී වගාව සිදු කරන රට කුමක්ද?", a: ["ඉන්දියාව", "ඊජිප්තුව", "තායිලන්තය", "චීනය"], c: 1 },
+        { q: "ජාන තාක්ෂණය ඇසුරින් නිපදවන ලද වී වර්ගයකට උදාහරණයක් වන්නේ?", a: ["රන් සහල්", "සුදු සහල්", "බාස්මතී සහල්", "සම්බා සහල්"], c: 0 },
+        { q: "ඇමරිකා එක්සත් ජනපදයේ වී වගාව ප්‍රධාන වශයෙන් සිදුවන්නේ කුමන ගංගා නිම්නයේ ද?", a: ["ඇමසන්", "මිසිසිපි", "නයිජර්", "කොංගෝ"], c: 1 },
+        { q: "තිරිඟු වගාව සඳහා අවශ්‍ය වන වාර්ෂික වර්ෂාපතන පරාසය කුමක්ද?", a: ["1000mm-2000mm", "300mm-500mm", "100mm-200mm", "1500mm-2500mm"], c: 1 },
+        { q: "තිරිඟු වගාව සඳහා වඩාත් ප්‍රසිද්ධ වන කළු පැහැති පස කුමක්ද?", a: ["දියළු පස", "ලැටරයිට් පස", "චර්නොසම් (Chernozem)", "රතු පස"], c: 2 },
+        { q: "ලෝකයේ ප්‍රධානතම තිරිඟු නිෂ්පාදනය කරන රටවල් දෙකක් වන්නේ?", a: ["ශ්‍රී ලංකාව සහ මාලදිවයින", "චීනය සහ ඉන්දියාව", "බ්‍රසීලය සහ කියුබාව", "ජපානය සහ කොරියාව"], c: 1 },
+        { q: "තිරිඟු වගාව ප්‍රධාන වශයෙන්ම සිදු කෙරෙන කලාපය කුමක්ද?", a: ["නිවර්තන කලාපය", "ධ්‍රැවීය කලාපය", "සෞම්‍ය කලාපය", "කාන්තාර කලාපය"], c: 2 },
+        { q: "තිරිඟු වගාව 'ඒක භෝග වගාවක්' ලෙස හැඳින්වීමට හේතුව කුමක්ද?", a: ["වසර පුරා වගා කරන නිසා", "එක් විශාල බිමක එක් භෝගයක් පමණක් වගා කරන නිසා", "අතින් වගා කරන නිසා", "වර්ෂාව අවශ්‍ය නොවන නිසා"], c: 1 },
+        { q: "තිරිඟු වගාවේදී අස්වනු නෙළීම සඳහා බහුලව යොදාගන්නේ කුමක්ද?", a: ["මිනිස් ශ්‍රමය", "සතුන්", "යාන්ත්‍රික උපකරණ (Combine Harvesters)", "සාම්ප්‍රදායික මෙවලම්"], c: 2 },
+        { q: "අපනයනය අරමුණු කරගනිමින් මහා පරිමාණයෙන් සිදු කරන කෘෂිකර්මාන්තය කුමක්ද?", a: ["හේන් ගොවිතැන", "වතු කෘෂිකර්මය", "ගෙවතු වගාව", "මිරිදිය මත්ස්‍ය වගාව"], c: 1 },
+        { q: "තේ වගාව සඳහා වඩාත් සුදුසු භූමි ස්වභාවය කුමක්ද?", a: ["වගුරු බිම්", "මද බෑවුම් සහිත බිම්", "කාන්තාර බිම්", "හිමෙන් වැසුණු බිම්"], c: 1 },
+        { q: "ලෝකයේ ප්‍රධානතම තේ නිෂ්පාදකයන් වන්නේ කුමන රටවල්ද?", a: ["බ්‍රසීලය සහ රුසියාව", "චීනය, ඉන්දියාව සහ ශ්‍රී ලංකාව", "ඊජිප්තුව සහ මෙක්සිකෝව", "ප්‍රංශය සහ ඉතාලිය"], c: 1 },
+        { q: "තේ වගාව සඳහා හිතකර පස වර්ගයක් වන්නේ?", a: ["වැලි පස", "ලැටරයිට් පස", "ලෝම් පස", "B සහ C යන දෙකම"], c: 3 },
+        { q: "ලෝකයේ ස්වාභාවික රබර් නිෂ්පාදනයෙන් 95%ක්ම ලැබෙන්නේ කුමන කලාපයෙන්ද?", a: ["යුරෝපය", "දකුණු සහ අග්නිදිග ආසියාව", "උතුරු ඇමරිකාව", "ඕස්ට්‍රේලියාව"], c: 1 },
+        { q: "රබර් වගාව සඳහා අවශ්‍ය වන වාර්ෂික සාමාන්‍ය උෂ්ණත්වය කොපමණද?", a: ["15°C", "27°C", "40°C", "5°C"], c: 1 },
+        { q: "වතු කෘෂිකර්මාන්තයේදී රබර් කිරි කැටි ගැසීම වැළැක්වීමට යොදාගන්නා රසායනිකයක් වන්නේ?", a: ["සල්ෆර්", "ඇමෝනියා", "ඇසිටික් අම්ලය", "යුරියා"], c: 1 },
+        { q: "ව්‍යාපාරික කිරිපට්ටි පාලනය බහුලව දක්නට ලැබෙන රටක් වන්නේ?", a: ["සවුදි අරාබිය", "ඩෙන්මාර්කය", "මොංගෝලියාව", "සොමාලියාව"], c: 1 },
+        { q: "කිරි නිෂ්පාදනය ඉහළ නැංවීම සඳහා නවීන පර්යේෂණාගාරවල සිදු කරනු ලබන ක්‍රියාවලිය කුමක්ද?", a: ["ශාක බද්ධ කිරීම", "ජාන ඉංජිනේරු විද්‍යාව සහ හෝමෝන භාවිතය", "වනාන්තර එළි කිරීම", "සතුන් නිදහසේ හැරීම"], c: 1 },
+        { q: "කෘෂිකාර්මික භූමි පරිභෝගය යන්නෙන් අදහස් කරන්නේ?", a: ["වනාන්තර ආරක්ෂා කිරීම", "පෘථිවි භූමිය වගා කටයුතු හා සත්ව පාලනයට යොදා ගැනීම", "කර්මාන්ත ශාලා ඉදිකිරීම", "නගර නිර්මාණය"], c: 1 },
+        { q: "කෘෂිකර්මාන්තයෙන් කර්මාන්ත ක්ෂේත්‍රයට ලැබෙන ප්‍රධාන දායකත්වය කුමක්ද?", a: ["ඉන්ධන සැපයීම", "අමුද්‍රව්‍ය සැපයීම (Raw materials)", "ගොඩනැගිලි සැපයීම", "මෘදුකාංග සැපයීම"], c: 1 },
+        { q: "වී වගාව 'ශ්‍රම සූක්ෂම' වගාවක් වන්නේ ඇයි?", a: ["යන්ත්‍ර පමණක් භාවිතා කරන නිසා", "වැඩි මිනිස් ශ්‍රමයක් අවශ්‍ය වන නිසා", "ශ්‍රමය අවශ්‍ය නොවන නිසා", "එය ස්වයංක්‍රීය නිසා"], c: 1 },
+        { q: "තිරිඟු වගාව සඳහා වඩාත් හිතකර දේශගුණික තත්ත්වය කුමක්ද?", a: ["අධික වර්ෂාව සහිත උණුසුම් දේශගුණය", "සිසිල් තෙත් දේශගුණය", "අධික වියළි දේශගුණය", "හිම පතනය සහිත දේශගුණය"], c: 1 },
+        { q: "චීනයේ වී වගාව බහුලවම සිදු කෙරෙන ප්‍රදේශය වන්නේ?", a: ["ටිබෙට් සානුව", "යැංසි ගංගා නිම්නය", "ගෝබි කාන්තාරය", "හිමාලය"], c: 1 },
+        { q: "ලෝකයේ කිරි නිෂ්පාදනයෙන් ඉදිරියෙන්ම සිටින ආසියානු රට කුමක්ද?", a: ["ජපානය", "ඉන්දියාව", "වියට්නාමය", "ඉරානය"], c: 1 },
+        { q: "රබර් වගාව සඳහා වඩාත්ම සුදුසු පස කුමක්ද?", a: ["දියළු පස", "ලැටරයිට් පස", "පීට් පස", "හුණුගල් පස"], c: 1 },
+        { q: "පශු සම්පත් පාලනයේදී භාවිතා කරන 'එන්නත්' මගින් බලාපොරොත්තු වන්නේ කුමක්ද?", a: ["සතුන්ගේ වේගය වැඩි කිරීම", "රෝග පාලනය සහ නිෂ්පාදන ධාරිතාව වැඩි කිරීම", "සතුන්ගේ පැහැය වෙනස් කිරීම", "සතුන් නිදි කරවීම"], c: 1 },
+        { q: "ලෝක වෙළෙඳාමේදී කෘෂිකාර්මික නිෂ්පාදන සඳහා ඇති වැදගත්කම කුමක්ද?", a: ["එය වැදගත් නැත", "විදේශ විනිමය උපයා දෙන ප්‍රධාන මාර්ගයකි", "එය පරිසරයට හානිකරය", "එය නගරවලට පමණක් සීමා වේ"], c: 1 },
+        { q: "වතු වගාවන්හි දක්නට ලැබෙන ප්‍රධාන කළමනාකරණ ලක්ෂණයක් වන්නේ?", a: ["පවුලේ අය පමණක් වැඩ කිරීම", "විධිමත් සහ විද්‍යාත්මක කළමනාකරණය", "කිසිදු පාලනයක් නොමැති වීම", "සංචාරක ගොවිතැන"], c: 1 },
+        { q: "තිරිඟු වගාවේදී 'Combine Harvesters' යන්ත්‍රය භාවිතා කරන්නේ කුමකටද?", a: ["වී වැපිරීමට", "අස්වනු නෙළීම, වෙන් කිරීම සහ ඇසිරීමට", "පොහොර යෙදීමට", "වල් පැලෑටි නැසීමට"], c: 1 },
+        { q: "කෘෂිකර්මාන්තයට බලපාන භෞතික සාධකයක් නොවන්නේ?", a: ["දේශගුණය", "පස", "ප්‍රාග්ධනය (මුදල්)", "භූ විෂමතාව"], c: 2 },
+        { q: "ලෝකයේ ජනගහනයෙන් වැඩි පිරිසකට රැකියා සපයන ක්ෂේත්‍රය කුමක්ද?", a: ["තොරතුරු තාක්ෂණය", "කෘෂිකර්මාන්තය", "අභ්‍යවකාශ ගවේෂණය", "සිනමාව"], c: 1 },
+        { q: "තේ වගාව සඳහා අවශ්‍ය වාර්ෂික වර්ෂාපතන පරාසය සාමාන්‍යයෙන් කොපමණද?", a: ["500mm-1000mm", "1250mm-2500mm", "100mm-200mm", "4000mm ට වැඩි"], c: 1 },
+        { q: "පහත ඒවායින් පානීය භෝගයක් ලෙස සැලකිය හැක්කේ කුමක්ද?", a: ["රබර්", "තේ", "කපු", "ජුට්"], c: 1 },
+        { q: "නිවර්තන කලාපීය රටවල වී අස්වැන්න වැඩි කිරීමට යොදාගන්නා නවීන ක්‍රමයක් වන්නේ?", a: ["නියඟයට ඔරොත්තු දෙන නව වී ප්‍රභේද හඳුන්වා දීම", "වැසි ජලය පමණක් භාවිතා කිරීම", "සාම්ප්‍රදායික පොහොර පමණක් යෙදීම", "වගා බිම් අඩු කිරීම"], c: 0 },
+        { q: "තිරිඟු වගාව සඳහා 'චර්නොසම්' පස හිතකර වන්නේ ඇයි?", a: ["එය වැලි සහිත නිසා", "එය හියුමස් සහ පෝෂක කොටස් වලින් පොහොසත් නිසා", "එය ගල් සහිත නිසා", "එය ජලය රඳවා නොගන්නා නිසා"], c: 1 }
+    ];
+
+    function renderQuestions() {
+        const container = document.getElementById('questions-container');
+        container.innerHTML = '';
+        quizData.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'question-block';
+            div.id = `q-block-${index}`;
+            let optionsHtml = '';
+            item.a.forEach((opt, i) => {
+                optionsHtml += `
+                    <label class="option">
+                        <input type="radio" name="q${index}" value="${i}">
+                        <span class="option-label">${opt}</span>
+                        <input type="text" class="edit-input" data-q="${index}" data-a="${i}" value="${opt}">
+                    </label>
+                `;
+            });
+            div.innerHTML = `
+                <span class="q-text">${index + 1}. ${item.q}</span>
+                <input type="text" class="edit-input q-edit-field" data-q="${index}" value="${item.q}">
+                <div class="options-list">${optionsHtml}</div>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function verifyTeacher() {
+        const password = prompt("සංස්කරණය සඳහා රහස් අංකය (Password) ඇතුළත් කරන්න:");
+        if (password === "4112") {
+            document.getElementById('quiz-area').classList.add('is-editing');
+            document.getElementById('editBtn').style.display = 'none';
+            document.getElementById('saveBtn').style.display = 'inline-block';
+        } else {
+            alert("රහස් අංකය වැරදියි!");
+        }
+    }
+
+    function saveEdits() {
+        document.querySelectorAll('.q-edit-field').forEach(input => {
+            quizData[input.dataset.q].q = input.value;
+        });
+        document.querySelectorAll('.edit-input:not(.q-edit-field)').forEach(input => {
+            quizData[input.dataset.q].a[input.dataset.a] = input.value;
+        });
+        document.getElementById('quiz-area').classList.remove('is-editing');
+        document.getElementById('editBtn').style.display = 'inline-block';
+        document.getElementById('saveBtn').style.display = 'none';
+        renderQuestions();
+        alert("සියලු වෙනස්කම් සාර්ථකව සුරැකුණි!");
+    }
+
+    function checkAnswers() {
+        let score = 0;
+        quizData.forEach((item, index) => {
+            const selected = document.querySelector(`input[name="q${index}"]:checked`);
+            const opts = document.getElementById(`q-block-${index}`).querySelectorAll('.option');
+            opts.forEach(o => o.classList.remove('correct', 'wrong'));
+            if (selected) {
+                if (parseInt(selected.value) === item.c) {
+                    score++;
+                    selected.parentElement.classList.add('correct');
+                } else {
+                    selected.parentElement.classList.add('wrong');
+                    opts[item.c].classList.add('correct');
+                }
+            } else {
+                opts[item.c].classList.add('correct');
+            }
+        });
+        document.getElementById('score-display').innerText = `ලකුණු: ${score} / 40`;
+    }
+
+    function generatePDF() {
+        const element = document.getElementById('quiz-area');
+        html2pdf().from(element).set({
+            margin: 10,
+            filename: 'Agriculture_Quiz_Grade_10.pdf',
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).save();
+    }
+
+    function generateWord() {
+        let content = document.getElementById('quiz-area').innerText;
+        let blob = new Blob(['\ufeff', content], { type: 'application/msword' });
+        let url = URL.createObjectURL(blob);
+        let link = document.createElement('a');
+        link.href = url;
+        link.download = 'Agriculture_Quiz.doc';
+        link.click();
+    }
+
+    renderQuestions();
+</script>
+</body>
+</html>
